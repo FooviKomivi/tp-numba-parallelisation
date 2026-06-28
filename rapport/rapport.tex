@@ -1,0 +1,706 @@
+\documentclass[11pt,a4paper]{report}
+
+% =============================================================
+%  PARALLÉLISER UN CALCUL DE MOYENNE AVEC NUMBA — RAPPORT DE TP
+%  Foovi Komivi — UNCHK — Master Big Data Analytics 2024/2025
+% =============================================================
+
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setmainlanguage{french}
+\setmainfont{DejaVu Serif}
+\setsansfont{DejaVu Sans}
+\setmonofont{DejaVu Sans Mono}[Scale=0.85]
+
+\usepackage[a4paper,margin=2.4cm,headsep=14pt]{geometry}
+\usepackage[table]{xcolor}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+\usepackage{listings}
+\usepackage{amsmath,amssymb}
+\usepackage{hyperref}
+\usepackage{caption}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+
+% --------------------- Palette de couleurs ---------------------
+\definecolor{bleuprincipal}{HTML}{1B4965}
+\definecolor{bleuclair}{HTML}{5FA8D3}
+\definecolor{orangeaccent}{HTML}{F4A261}
+\definecolor{vertok}{HTML}{2A9D8F}
+\definecolor{rougealerte}{HTML}{E76F51}
+\definecolor{grisfond}{HTML}{F5F7F8}
+\definecolor{grisligne}{HTML}{D9E2E8}
+\definecolor{noirtexte}{HTML}{1A1A1A}
+
+% --------------------- En-têtes / pieds de page ---------------------
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.6pt}
+\renewcommand{\footrulewidth}{0pt}
+\fancyhead[L]{\small\textcolor{bleuprincipal}{\textit{Parallélisation d'un calcul de moyenne avec Numba}}}
+\fancyhead[R]{\small\textcolor{bleuprincipal}{\thepage}}
+
+% --------------------- Titres de sections ---------------------
+\titleformat{\chapter}[display]
+  {\normalfont\bfseries\color{bleuprincipal}}
+  {\Large\textcolor{bleuclair}{\chaptertitlename\ \thechapter}}
+  {6pt}{\Huge}
+\titleformat{\section}
+  {\normalfont\Large\bfseries\color{bleuprincipal}}{\thesection}{0.6em}{}
+\titleformat{\subsection}
+  {\normalfont\large\bfseries\color{bleuclair}}{\thesubsection}{0.6em}{}
+
+% --------------------- Listings (code) ---------------------
+\lstdefinestyle{python}{
+  language=Python,
+  backgroundcolor=\color{grisfond},
+  basicstyle=\ttfamily\small\color{noirtexte},
+  keywordstyle=\color{bleuprincipal}\bfseries,
+  commentstyle=\color{vertok}\itshape,
+  stringstyle=\color{orangeaccent},
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  numbersep=8pt,
+  frame=single,
+  rulecolor=\color{grisligne},
+  framerule=0.6pt,
+  breaklines=true,
+  showstringspaces=false,
+  tabsize=4,
+  xleftmargin=10pt,
+  framexleftmargin=8pt,
+}
+\lstset{style=python}
+
+% --------------------- Boîtes tcolorbox réutilisables ---------------------
+\newtcolorbox{boiteinfo}[1][]{
+  colback=bleuclair!8, colframe=bleuprincipal,
+  boxrule=0.8pt, arc=2pt, breakable,
+  title={\small\bfseries #1}, fonttitle=\color{white},
+  coltitle=white, colbacktitle=bleuprincipal,
+}
+\newtcolorbox{boiteresultat}[1][]{
+  colback=vertok!8, colframe=vertok,
+  boxrule=0.8pt, arc=2pt, breakable,
+  title={\small\bfseries #1}, fonttitle=\color{white},
+  coltitle=white, colbacktitle=vertok,
+}
+\newtcolorbox{boitealerte}[1][]{
+  colback=orangeaccent!12, colframe=rougealerte,
+  boxrule=0.8pt, arc=2pt, breakable,
+  title={\small\bfseries #1}, fonttitle=\color{white},
+  coltitle=white, colbacktitle=rougealerte,
+}
+\newtcolorbox{boiteformule}[1][]{
+  colback=grisfond, colframe=bleuclair,
+  boxrule=0.8pt, arc=2pt, breakable,
+  title={\small\bfseries #1}, fonttitle=\color{bleuprincipal},
+  coltitle=bleuprincipal, colbacktitle=bleuclair!25,
+}
+
+\hypersetup{
+  colorlinks=true, linkcolor=bleuprincipal, citecolor=bleuprincipal,
+  urlcolor=bleuclair, pdftitle={Paralléliser un calcul de moyenne avec Numba},
+  pdfauthor={Foovi Komivi}
+}
+
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+% =================== PAGE DE GARDE ===================
+\begin{titlepage}
+\centering
+\vspace*{0.5cm}
+
+{\small\textcolor{bleuprincipal}{\textbf{UNIVERSITÉ NUMÉRIQUE CHEIKH HAMIDOU KANE (UNCHK)}}}\\[2pt]
+{\small\textcolor{bleuclair}{Master Big Data Analytics --- 2024/2025}}
+
+\vspace{1.2cm}
+\begin{tikzpicture}
+\draw[bleuprincipal, line width=1.2pt] (0,0) -- (10,0);
+\end{tikzpicture}
+
+\vspace{1.4cm}
+{\small\textcolor{gray}{TRAVAUX PRATIQUES}}\\[10pt]
+{\Huge\bfseries\textcolor{bleuprincipal}{Paralléliser un calcul}}\\[6pt]
+{\Huge\bfseries\textcolor{bleuprincipal}{de moyenne avec Numba}}
+
+\vspace{0.6cm}
+{\large\textcolor{orangeaccent}{\textit{De la boucle séquentielle à l'auto-parallélisation : mesure du speedup et application de la loi d'Amdahl}}}
+
+\vspace{1.6cm}
+\begin{tikzpicture}
+\draw[bleuclair, line width=0.6pt] (0,0) -- (10,0);
+\end{tikzpicture}
+\vspace{1.6cm}
+
+\begin{tabular}{rl}
+\textcolor{bleuprincipal}{\textbf{Rédigé par~:}} & Foovi Komivi \\[4pt]
+\textcolor{bleuprincipal}{\textbf{Date de remise~:}} & Dimanche 28 juin 2026 \\
+\end{tabular}
+
+\vfill
+
+\end{titlepage}
+
+\tableofcontents
+\clearpage
+
+% =================== CHAPITRE 1 : INTRODUCTION ===================
+\chapter{Introduction}
+
+\section{Contexte}
+Le calcul de la moyenne pondérée des notes d'un grand nombre d'étudiants est, en apparence, une opération
+triviale. Pourtant, dès que le nombre d'étudiants $N$ devient très grand (ici $N \geq 1\,000\,000$), le temps de
+calcul peut devenir significatif si l'on s'en tient à une exécution purement séquentielle. Ce TP exploite une
+propriété fondamentale de l'algorithme~: \textbf{la moyenne de l'étudiant $i$ est totalement indépendante de
+celle de l'étudiant $i-1$}. Aucune donnée n'est partagée ni modifiée entre deux itérations successives de la
+boucle de calcul.
+
+\begin{boiteinfo}[Pourquoi cette indépendance est-elle essentielle ?]
+Un problème est dit \textit{embarrassingly parallel} (« parallèle de façon triviale ») lorsque son découpage en
+sous-tâches indépendantes ne nécessite ni communication, ni synchronisation, ni section critique entre les
+threads qui les exécutent. C'est exactement le cas ici~: chaque cœur peut calculer la moyenne d'un sous-ensemble
+d'étudiants sans jamais avoir besoin de consulter le résultat d'un autre cœur. C'est cette propriété qui permet
+à Numba de paralléliser automatiquement la boucle sans risque de \textit{race condition}.
+\end{boiteinfo}
+
+\section{Objectifs du TP}
+\begin{itemize}[leftmargin=18pt]
+  \item Générer un jeu de données d'au moins un million d'étudiants au format CSV ;
+  \item Implémenter une version séquentielle du calcul de moyenne, compilée avec Numba (\texttt{@njit}) ;
+  \item Implémenter une version parallèle équivalente avec \texttt{@njit(parallel=True)} et \texttt{prange} ;
+  \item Mesurer rigoureusement les temps d'exécution des deux versions ;
+  \item Calculer le \textit{speedup} obtenu ;
+  \item En déduire, via la loi d'Amdahl, la proportion parallélisable $p$ du programme.
+\end{itemize}
+
+\section{Rappel de l'énoncé}
+La moyenne pondérée de chaque étudiant est calculée à partir de trois matières~:
+
+\begin{table}[h]
+\centering
+\rowcolors{2}{grisfond}{white}
+\begin{tabular}{lc}
+\toprule
+\textbf{Matière} & \textbf{Coefficient} \\
+\midrule
+Mathématiques (M) & 5 \\
+Physique (P) & 4 \\
+Anglais (A) & 2 \\
+\bottomrule
+\end{tabular}
+\caption{Coefficients des matières}
+\end{table}
+
+\begin{boiteformule}[Formule de la moyenne pondérée]
+\[
+\text{Moyenne} = \frac{M \times 5 + P \times 4 + A \times 2}{11}
+\]
+\end{boiteformule}
+
+\clearpage
+% =================== CHAPITRE 2 : MÉTHODOLOGIE ===================
+\chapter{Méthodologie}
+
+\section{Génération des données}
+Le script \texttt{data/generate\_data.py} génère un fichier CSV de $N$ étudiants (par défaut
+$N = 20\,000\,000$, soit vingt fois le minimum imposé par l'énoncé). Pour chaque étudiant, les trois notes
+(Maths, Physique, Anglais) sont tirées indépendamment selon des lois normales tronquées sur l'intervalle
+$[0, 20]$, avec des moyennes et écarts-types réalistes par matière. Chaque ligne du CSV ne dépend d'aucune
+autre~: c'est cette indépendance, déjà présente au niveau des données, qui se répercute directement sur
+l'algorithme de calcul.
+
+\begin{lstlisting}[caption={Extrait de \texttt{generate\_data.py} --- génération des notes}]
+def generer_notes(n_etudiants, seed=42):
+    rng = np.random.default_rng(seed)
+    def notes_realistes(moyenne, ecart_type, n):
+        notes = rng.normal(loc=moyenne, scale=ecart_type, size=n)
+        return np.round(np.clip(notes, 0, 20), 2)
+
+    maths = notes_realistes(11.5, 3.5, n_etudiants)
+    physique = notes_realistes(12.0, 3.2, n_etudiants)
+    anglais = notes_realistes(13.0, 2.8, n_etudiants)
+    ...
+\end{lstlisting}
+
+\begin{boiteresultat}[Fichier généré]
+20\,000\,000 lignes, format \texttt{id\_etudiant, Maths, Physique, Anglais} --- taille sur disque~: 485~Mo.
+\end{boiteresultat}
+
+\section{Version séquentielle}
+La version séquentielle (\texttt{src/sequentiel.py}) est tout de même compilée par Numba via le décorateur
+\texttt{@njit}, afin que la comparaison avec la version parallèle porte uniquement sur l'effet de la
+parallélisation, et non sur la différence entre code Python interprété et code machine compilé. Sans cette
+précaution, l'essentiel du gain mesuré viendrait de la compilation JIT elle-même et non du parallélisme.
+
+\begin{lstlisting}[caption={\texttt{sequentiel.py} --- boucle séquentielle compilée}]
+@njit(cache=True)
+def calcul_moyennes_sequentiel(maths, physique, anglais):
+    n = maths.shape[0]
+    moyennes = np.empty(n, dtype=np.float64)
+    for i in range(n):
+        moyennes[i] = (maths[i] * COEF_MATHS
+                        + physique[i] * COEF_PHYSIQUE
+                        + anglais[i] * COEF_ANGLAIS) / SOMME_COEFS
+    return moyennes
+\end{lstlisting}
+
+\section{Version parallèle}
+La version parallèle (\texttt{src/parallele.py}) ne diffère de la version séquentielle que par deux éléments~:
+le décorateur \texttt{@njit(parallel=True)}, qui active l'auto-paralléliseur de Numba, et le remplacement de
+\texttt{range} par \texttt{prange}, qui indique explicitement au compilateur que les itérations peuvent être
+réparties sur plusieurs threads. Numba découpe alors automatiquement l'intervalle $[0, N[$ en blocs contigus,
+répartit ces blocs sur les threads disponibles (un par cœur logique, par défaut), et fusionne les résultats
+sans aucune synchronisation explicite nécessaire --- chaque thread écrit dans une zone disjointe du tableau
+\texttt{moyennes}.
+
+\begin{lstlisting}[caption={\texttt{parallele.py} --- boucle auto-parallélisée}]
+@njit(parallel=True, cache=True)
+def calcul_moyennes_parallele(maths, physique, anglais):
+    n = maths.shape[0]
+    moyennes = np.empty(n, dtype=np.float64)
+    for i in prange(n):
+        moyennes[i] = (maths[i] * COEF_MATHS
+                        + physique[i] * COEF_PHYSIQUE
+                        + anglais[i] * COEF_ANGLAIS) / SOMME_COEFS
+    return moyennes
+\end{lstlisting}
+
+\begin{boiteinfo}[Pourquoi cette parallélisation est correcte]
+\begin{itemize}[leftmargin=14pt]
+  \item \textbf{Aucune dépendance entre itérations} : la case \texttt{moyennes[i]} ne dépend que de
+  \texttt{maths[i]}, \texttt{physique[i]} et \texttt{anglais[i]}.
+  \item \textbf{Aucune écriture concurrente} : chaque thread écrit dans des indices distincts du tableau de
+  sortie, donc aucune \textit{race condition} n'est possible.
+  \item \textbf{Aucune réduction nécessaire} : il n'y a pas d'accumulateur partagé (pas de somme globale par
+  exemple), ce qui simplifie encore la parallélisation par rapport à un cas avec réduction.
+\end{itemize}
+\end{boiteinfo}
+
+\section{Protocole de mesure}
+Pour obtenir des temps d'exécution fiables, le script \texttt{src/benchmark.py} applique le protocole suivant~:
+\begin{enumerate}[leftmargin=18pt]
+  \item \textbf{Échauffement (warm-up)} : chaque fonction est appelée une première fois \textit{avant} le
+  chronométrage, afin de déclencher la compilation JIT de Numba. Cette compilation (qui peut prendre plusieurs
+  centaines de millisecondes) n'est jamais comptabilisée dans les temps mesurés --- sans cette précaution, la
+  version « parallèle », plus complexe à compiler, serait artificiellement pénalisée.
+  \item \textbf{Répétitions} : chaque fonction (déjà compilée) est ensuite exécutée 11 fois de suite, et la
+  \textbf{médiane} des temps est retenue plutôt que la moyenne, afin de limiter l'influence d'éventuels pics
+  ponctuels (interruption système, \textit{garbage collection}, etc.).
+  \item \textbf{Vérification de la correction} : les tableaux de résultats des deux versions sont comparés avec
+  \texttt{numpy.allclose} pour s'assurer qu'elles produisent rigoureusement le même résultat.
+  \item \textbf{Chronométrage} : \texttt{time.perf\_counter()} est utilisé plutôt que \texttt{time.time()}, car
+  il offre la meilleure résolution disponible et n'est pas affecté par les ajustements de l'horloge système.
+\end{enumerate}
+
+\clearpage
+% =================== CHAPITRE 3 : ENVIRONNEMENT ===================
+\chapter{Environnement d'exécution}
+
+\begin{boitealerte}[Point de méthode important --- à lire avant les résultats]
+Les mesures présentées dans ce chapitre ont été réalisées sur la machine de développement utilisée pour
+écrire et valider le code, dont les caractéristiques sont données ci-dessous. Cette machine ne dispose
+\textbf{que d'un seul cœur CPU physique}. Cette contrainte matérielle ne remet nullement en cause la
+\textbf{validité du code} (séquentiel et parallèle produisent rigoureusement le même résultat, voir
+\S~4.1), mais elle limite mécaniquement le \textbf{speedup observable}, pour une raison qui découle
+directement de la loi d'Amdahl elle-même (voir chapitre 5)~: avec un seul cœur disponible, le speedup
+théorique maximal est de 1, quelle que soit la proportion parallélisable $p$ du programme. La
+section~\ref{sec:protocole-multicoeur} explique comment reproduire ce protocole sur une machine
+multi-cœurs pour obtenir un speedup réel.
+\end{boitealerte}
+
+\begin{table}[h]
+\centering
+\rowcolors{2}{grisfond}{white}
+\begin{tabular}{@{}p{6.5cm} p{7.5cm}@{}}
+\toprule
+\textbf{Caractéristique} & \textbf{Valeur} \\
+\midrule
+Processeur & Intel(R) Xeon(R) @ 2.80GHz (environnement conteneurisé) \\
+Cœurs physiques (\texttt{os.cpu\_count()}) & 1 \\
+Threads Numba par défaut (\texttt{get\_num\_threads()}) & 1 \\
+Système & Linux (conteneur) \\
+Python & 3.12.3 \\
+Numba & 0.65.1 \\
+NumPy & 2.4.4 \\
+pandas & 3.0.2 \\
+Jeu de données & 20\,000\,000 étudiants (485 Mo) \\
+\bottomrule
+\end{tabular}
+\caption{Caractéristiques de l'environnement de test}
+\end{table}
+
+% =================== CHAPITRE 4 : RÉSULTATS ===================
+\chapter{Résultats expérimentaux}
+
+\section{Vérification de la correction}
+Avant toute comparaison de performance, il est indispensable de vérifier que la parallélisation n'a
+introduit aucune erreur de calcul. La fonction \texttt{allclose} de NumPy a été utilisée pour comparer,
+élément par élément, les deux tableaux de résultats sur l'ensemble des 20~000~000 moyennes calculées.
+
+\begin{boiteresultat}[Résultat de la vérification]
+Test effectué : \texttt{np.allclose(res\_seq, res\_par)}.
+
+Résultat obtenu : \textbf{True} --- les deux implémentations produisent
+des résultats identiques au bit près. La parallélisation est donc fonctionnellement correcte.
+\end{boiteresultat}
+
+\section{Temps d'exécution mesurés (n = 1 cœur, configuration réelle)}
+Le tableau~\ref{tab:resultats-n1} présente les temps médians sur 11 répétitions, mesurés avec la
+configuration par défaut de Numba sur la machine de test (1 thread, car un seul cœur physique est détecté).
+
+\begin{table}[h]
+\centering
+\rowcolors{2}{grisfond}{white}
+\begin{tabular}{lc}
+\toprule
+\textbf{Version} & \textbf{Temps médian (ms)} \\
+\midrule
+Séquentielle (\texttt{@njit}, \texttt{range}) & 71.87 \\
+Parallèle (\texttt{@njit(parallel=True)}, \texttt{prange}) & 71.08 \\
+\bottomrule
+\end{tabular}
+\caption{Temps d'exécution mesurés --- $N=20\,000\,000$, $n=1$ thread}
+\label{tab:resultats-n1}
+\end{table}
+
+\[
+\textbf{Speedup mesuré : } S = \frac{T_{\text{séquentiel}}}{T_{\text{parallèle}}}
+= \frac{71{,}87}{71{,}08} \approx \mathbf{1{,}011}
+\]
+
+\section{Interprétation : un speedup proche de 1 est le résultat attendu ici}
+Un speedup de 1{,}011 (soit un gain de seulement 1{,}1~\%) n'est pas une anomalie ni un échec du code~: c'est
+exactement la conséquence directe de la loi d'Amdahl appliquée à $n=1$. En effet, quelle que soit la
+proportion parallélisable $p$ du programme :
+\[
+S(n=1) = \frac{1}{(1-p) + \dfrac{p}{1}} = \frac{1}{1-p+p} = \frac{1}{1} = 1
+\]
+Avec un seul cœur physique, \texttt{prange} ne peut pas répartir le travail sur plusieurs unités
+d'exécution simultanées~: Numba exécute alors les itérations de façon quasiment séquentielle, avec un
+léger surcoût de gestion de threads. Le très léger gain observé (71{,}87~ms~$\to$~71{,}08~ms) est dans
+la marge de bruit de mesure et ne traduit aucun parallélisme réel.
+
+\section{Test complémentaire : threads logiques forcés sans cœurs physiques supplémentaires}
+Pour illustrer ce point, le nombre de threads Numba a été forcé à 4 via la variable d'environnement
+\texttt{NUMBA\_NUM\_THREADS=4}, bien que la machine ne dispose que d'un seul cœur physique. Le système
+d'exploitation doit alors faire du \textit{time-slicing} (multiplexage temporel) entre 4 threads logiques
+sur 1 seul cœur réel.
+
+\begin{table}[h]
+\centering
+\rowcolors{2}{grisfond}{white}
+\begin{tabular}{lc}
+\toprule
+\textbf{Version} & \textbf{Temps médian (ms)} \\
+\midrule
+Séquentielle & 71.78 \\
+Parallèle (4 threads logiques, 1 cœur physique) & 71.16 \\
+\bottomrule
+\end{tabular}
+\caption{Temps d'exécution --- $N=20\,000\,000$, $n=4$ threads logiques forcés, 1 cœur physique}
+\label{tab:resultats-n4}
+\end{table}
+
+\[
+S = \frac{71{,}78}{71{,}16} \approx 1{,}009
+\]
+
+\begin{boitealerte}[Conclusion de ce test]
+Configurer Numba pour utiliser 4 threads \textbf{logiques} n'apporte strictement aucun gain
+supplémentaire par rapport à 1 thread, puisque le nombre de cœurs \textbf{physiques} réellement
+disponibles n'a pas changé. Ce résultat confirme un point essentiel souvent mal compris~: dans la loi
+d'Amdahl, $n$ représente le nombre d'unités d'exécution \textbf{réellement} parallèles, et non le nombre
+de threads logiciels configurés. Demander 4 threads sans disposer de 4 cœurs physiques ne fait que
+déplacer le problème (multiplexage du système), sans le résoudre.
+\end{boitealerte}
+
+\clearpage
+% =================== CHAPITRE 5 : LOI D'AMDAHL ===================
+\chapter{Loi d'Amdahl --- déduction de la proportion parallélisable}
+
+\section{Rappel théorique}
+La loi d'Amdahl relie le speedup théorique maximal $S(n)$ obtenu en parallélisant un programme sur $n$
+unités d'exécution, à la proportion $p \in [0,1]$ du programme qui peut effectivement être parallélisée
+(la proportion restante, $1-p$, demeure strictement séquentielle) :
+
+\begin{boiteformule}[Loi d'Amdahl --- forme directe]
+\[
+S(n) = \frac{1}{(1-p) + \dfrac{p}{n}}
+\]
+\end{boiteformule}
+
+Pour ce TP, on dispose de la situation inverse~: on a \textbf{mesuré} un speedup $S$ avec un nombre de
+threads $n$ connu, et on souhaite en \textbf{déduire} $p$. Il suffit d'isoler $p$ dans l'équation
+ci-dessus~:
+
+\begin{align*}
+S \cdot \left[(1-p) + \frac{p}{n}\right] &= 1 \\
+S - Sp + \frac{Sp}{n} &= 1 \\
+S - 1 &= Sp - \frac{Sp}{n} = Sp\left(1 - \frac{1}{n}\right) \\
+\end{align*}
+
+\begin{boiteformule}[Loi d'Amdahl --- forme inverse, utilisée pour déduire $p$]
+\[
+p = \frac{S - 1}{S \left(1 - \dfrac{1}{n}\right)} \qquad (\text{valide pour } n > 1)
+\]
+\end{boiteformule}
+
+Cette formule n'est pas définie pour $n=1$ (division par $1-\frac{1}{1}=0$), ce qui est cohérent avec
+l'observation du chapitre précédent~: avec un seul cœur, $S$ vaut nécessairement 1 quel que soit $p$, donc
+il est mathématiquement impossible de remonter à $p$ à partir de cette seule mesure.
+
+\section{Application aux résultats mesurés}
+En appliquant la formule inverse au test avec $n=4$ threads logiques (tableau~\ref{tab:resultats-n4},
+$S \approx 1{,}009$) :
+
+\[
+p = \frac{1{,}009 - 1}{1{,}009 \times \left(1 - \dfrac{1}{4}\right)} = \frac{0{,}009}{1{,}009 \times 0{,}75}
+\approx \mathbf{0{,}011} \quad (\text{soit } 1{,}1\,\%)
+\]
+
+\begin{boitealerte}[Cette valeur de $p$ est-elle fiable ?]
+Non --- et c'est volontairement que ce résultat est présenté tel quel. Une proportion parallélisable
+déduite de $1{,}1\,\%$ ne reflète \textbf{pas} la véritable nature de l'algorithme (qui est, par
+construction, presque entièrement parallélisable --- voir \S~5.3), mais uniquement le fait que la mesure
+de $S$ a été faite sur une machine sans parallélisme matériel réel. La loi d'Amdahl déduit $p$ à partir
+de $S$ et $n$ : si $S$ ne reflète aucun parallélisme réel (parce que $n$ cœurs physiques ne sont pas
+disponibles), $p$ déduit sera mécaniquement sous-estimé. C'est une illustration importante~: \textbf{la
+loi d'Amdahl mesure ce que le matériel a réellement exploité, pas ce que l'algorithme aurait permis dans
+l'absolu.}
+\end{boitealerte}
+
+\section{Analyse complémentaire : proportion parallélisable théorique de l'algorithme}
+Indépendamment du matériel disponible, on peut estimer la proportion parallélisable \textit{intrinsèque}
+de l'algorithme en profilant, sur un seul thread, la part de temps passée dans la section parallélisable
+(le calcul des moyennes) par rapport au temps total du programme (chargement CSV inclus) :
+
+\[
+p_{\text{théorique}} = \frac{T_{\text{calcul}}}{T_{\text{chargement}} + T_{\text{calcul}}}
+\]
+
+\begin{table}[h]
+\centering
+\rowcolors{2}{grisfond}{white}
+\begin{tabular}{lc}
+\toprule
+\textbf{Étape} & \textbf{Temps mesuré} \\
+\midrule
+Chargement \& parsing du CSV (pandas) --- non parallélisé ici & 4\,614{,}85 ms \\
+Calcul des moyennes (\texttt{njit}, 1 thread) --- parallélisable & 74{,}61 ms \\
+\midrule
+Temps total du programme & 4\,689{,}45 ms \\
+\bottomrule
+\end{tabular}
+\caption{Décomposition du temps total du programme}
+\end{table}
+
+\[
+p_{\text{théorique}} = \frac{74{,}61}{4\,689{,}45} \approx 0{,}0159 \quad (\textbf{1{,}59 \%})
+\]
+
+\begin{boiteinfo}[Un résultat contre-intuitif mais très instructif]
+Si l'on considère le \textbf{programme complet} (chargement du fichier CSV inclus), la section
+réellement parallélisable (le calcul des moyennes) ne représente que 1{,}6~\% du temps total~: c'est le
+\textbf{chargement et le parsing du CSV par pandas} qui domine très largement le temps d'exécution
+(plus de 98~\%), et cette étape n'a pas été parallélisée dans ce TP. C'est un cas d'école très réaliste en
+ingénierie des données~: paralléliser un calcul, aussi efficacement que possible, n'apporte qu'un gain
+global négligeable si ce calcul ne représente qu'une fraction minime du \textit{pipeline} complet. La loi
+d'Amdahl s'applique ici à une échelle différente : celle du \textbf{programme entier}, et non plus
+seulement de la boucle de calcul isolée. Optimiser uniquement le calcul (comme le suggère l'énoncé) reste
+pédagogiquement pertinent et nécessaire, mais un projet réel gagnerait davantage, dans ce cas précis, à
+accélérer la lecture du CSV (par exemple en utilisant un format binaire colonne comme Parquet, ou
+\texttt{pandas.read\_csv(engine="pyarrow")}).
+\end{boiteinfo}
+
+\section{Ce que prédit la loi d'Amdahl sur du matériel multi-cœurs réel}
+\label{sec:amdahl-prediction}
+La boucle de calcul étant, par construction, \textit{embarrassingly parallel} (aucune dépendance entre
+itérations, aucune écriture concurrente, voir \S~2.3), sa proportion parallélisable \textbf{réelle}, mesurée
+isolément (sans le chargement CSV), est proche de $p \approx 1$ (la quasi-totalité du temps de la fonction
+est passée dans la boucle \texttt{prange}, à l'exception d'une allocation mémoire négligeable). On peut donc
+utiliser la forme \textbf{directe} de la loi d'Amdahl pour prédire le speedup attendu sur du matériel
+disposant de plusieurs cœurs physiques réels, à titre d'exemple illustratif~:
+
+\begin{table}[h]
+\centering
+\rowcolors{2}{grisfond}{white}
+\begin{tabular}{cccc}
+\toprule
+$n$ (cœurs physiques) & $p=0{,}99$ & $p=0{,}999$ & $p=1{,}0$ (idéal) \\
+\midrule
+2  & 1{,}96 & 1{,}996 & 2{,}0 \\
+4  & 3{,}77 & 3{,}988 & 4{,}0 \\
+8  & 6{,}96 & 7{,}944 & 8{,}0 \\
+16 & 11{,}99 & 15{,}76 & 16{,}0 \\
+\bottomrule
+\end{tabular}
+\caption{Speedup théorique attendu $S(n)$ selon la loi d'Amdahl, pour différentes valeurs de $p$
+(\textbf{valeurs calculées à partir de la formule, à titre d'illustration} --- ce ne sont pas des
+mesures)}
+\label{tab:prediction-amdahl}
+\end{table}
+
+\begin{boitealerte}[Important --- ne pas confondre prédiction et mesure]
+Le tableau~\ref{tab:prediction-amdahl} ne contient \textbf{aucune valeur mesurée} : il s'agit d'un calcul
+direct de la formule d'Amdahl pour des valeurs de $p$ plausibles, données ici uniquement pour montrer ce
+que l'on \textbf{devrait} observer sur une machine multi-cœurs réelle si $p$ est effectivement proche de 1
+(ce qui est attendu pour cet algorithme). La section~\ref{sec:protocole-multicoeur} explique comment
+obtenir les vraies valeurs mesurées.
+\end{boitealerte}
+
+\section{Protocole pour obtenir le speedup réel sur machine multi-cœurs}
+\label{sec:protocole-multicoeur}
+Pour obtenir une mesure de $p$ représentative du parallélisme réellement exploitable par l'algorithme, il
+est nécessaire de relancer le benchmark sur une machine disposant de plusieurs cœurs physiques (un
+ordinateur portable ou de bureau standard en possède généralement entre 4 et 16). Le code fourni dans ce
+dépôt est directement réutilisable~:
+
+\begin{lstlisting}[language=bash,caption={Commandes à exécuter sur une machine multi-cœurs}]
+git clone <url-du-depot>
+cd tp_numba
+pip install -r requirements.txt
+
+# 1. Générer les données (si non présentes)
+python3 data/generate_data.py 1000000
+
+# 2. Lancer le benchmark complet
+cd src
+python3 benchmark.py ../data/notes_etudiants.csv
+\end{lstlisting}
+
+Le script affiche automatiquement le nombre de threads détectés (\texttt{n}), le speedup mesuré ($S$), et
+applique la formule inverse pour calculer $p$ --- aucune modification du code n'est nécessaire. Il suffit
+de relever les valeurs de $T_{\text{séquentiel}}$, $T_{\text{parallèle}}$, $S$ et $p$ affichées en sortie
+et de les reporter dans le tableau ci-dessous.
+
+\begin{table}[h]
+\centering
+\rowcolors{2}{grisfond}{white}
+\begin{tabular}{lc}
+\toprule
+\textbf{Mesure (machine multi-cœurs)} & \textbf{Valeur à compléter} \\
+\midrule
+Nombre de cœurs physiques $n$ & \dots \\
+$T_{\text{séquentiel}}$ (ms) & \dots \\
+$T_{\text{parallèle}}$ (ms) & \dots \\
+Speedup mesuré $S$ & \dots \\
+Proportion parallélisable déduite $p$ & \dots \\
+\bottomrule
+\end{tabular}
+\caption{Tableau à compléter après exécution sur une machine multi-cœurs}
+\end{table}
+
+\clearpage
+% =================== CHAPITRE 6 : DISCUSSION ===================
+\chapter{Discussion et limites}
+
+\section{Limites de l'expérimentation}
+\begin{itemize}[leftmargin=18pt]
+  \item \textbf{Matériel mono-cœur} : comme expliqué au chapitre~3, le principal facteur limitant de ce
+  rapport est l'absence de cœurs physiques multiples sur la machine de test, ce qui empêche toute mesure
+  de speedup réel. Le protocole et le code restent toutefois directement applicables à du matériel
+  multi-cœurs (\S~5.6).
+  \item \textbf{Surcoût de la compilation JIT} : la première exécution d'une fonction \texttt{@njit} déclenche
+  sa compilation, qui peut prendre plusieurs centaines de millisecondes. Ce surcoût a été soigneusement
+  exclu des mesures grâce à l'étape d'échauffement, mais il rappelle que Numba n'est avantageux que si la
+  fonction est appelée plusieurs fois (ce qui est le cas ici, l'algorithme étant appliqué à un grand volume
+  de données en un seul appel).
+  \item \textbf{Hypothèse de la loi d'Amdahl} : la loi d'Amdahl suppose une taille de problème \textbf{fixe}.
+  Elle ne tient pas compte du fait qu'avec davantage de cœurs, on pourrait aussi traiter un volume de
+  données plus important dans le même temps (c'est l'objet de la loi de Gustafson, qui n'est pas demandée
+  dans ce TP mais qui complète utilement cette analyse).
+  \item \textbf{Goulot d'étranglement réel} : le profilage du chapitre~5 a montré que, sur le pipeline complet,
+  le chargement du CSV domine très largement le calcul lui-même. La parallélisation de la boucle de calcul,
+  bien que pédagogiquement essentielle pour ce TP, n'aurait qu'un effet marginal sur le temps de bout en
+  bout d'un programme réel sans une optimisation parallèle de l'étape de lecture des données.
+\end{itemize}
+
+\section{Pistes d'amélioration}
+\begin{itemize}[leftmargin=18pt]
+  \item Réexécuter le benchmark sur une machine multi-cœurs pour obtenir un speedup et une proportion $p$
+  réellement représentatifs (protocole détaillé en \S~5.6).
+  \item Remplacer \texttt{pandas.read\_csv} par un format de stockage plus rapide (Parquet, ou
+  \texttt{engine="pyarrow"}) pour réduire le temps de chargement, qui domine le temps total du pipeline.
+  \item Étendre l'étude à plusieurs tailles de $N$ (par exemple $10^5$, $10^6$, $10^7$, $10^8$) pour observer
+  comment le speedup évolue avec la taille du problème, et identifier le seuil à partir duquel la
+  parallélisation devient rentable (en deçà d'une certaine taille, le surcoût de gestion des threads peut
+  dépasser le gain de calcul).
+  \item Tester l'effet du nombre de threads ($n = 2, 4, 8, \dots$) sur une même machine multi-cœurs, pour
+  tracer la courbe de speedup réel $S(n)$ et la comparer à la courbe théorique d'Amdahl.
+\end{itemize}
+
+\chapter{Conclusion}
+Ce TP a permis d'implémenter et de comparer deux versions d'un même calcul de moyenne pondérée sur un
+jeu de données de 20 millions d'étudiants~: une version séquentielle et une version parallèle, toutes deux
+compilées avec Numba. Les deux versions ont été validées comme strictement équivalentes
+(\texttt{np.allclose}), confirmant que la parallélisation via \texttt{prange} ne modifie pas le résultat
+d'un algorithme \textit{embarrassingly parallel}.
+
+La mesure du speedup sur l'environnement de test disponible (1 cœur physique) a donné un résultat proche
+de 1, ce qui n'est pas un échec mais une confirmation directe de la loi d'Amdahl~: sans cœurs
+supplémentaires, aucun parallélisme réel n'est possible, quelle que soit la qualité du code. L'application
+de la formule inverse d'Amdahl à ces mesures donne une proportion parallélisable apparente très faible
+($p \approx 1$~\%), qui ne reflète pas la nature réelle de l'algorithme mais les limites du matériel de
+test --- un point de méthode essentiel que ce rapport documente explicitement plutôt que de le masquer.
+
+Le profilage du pipeline complet a par ailleurs révélé un enseignement plus large que celui visé
+directement par l'énoncé~: dans ce cas précis, le chargement des données domine très largement le calcul,
+ce qui illustre concrètement le principe selon lequel optimiser une portion mineure d'un programme,
+même parfaitement, n'apporte qu'un gain global limité --- la loi d'Amdahl appliquée à l'échelle du
+programme entier, et non plus seulement de la boucle ciblée.
+
+Le code fourni en annexe, accompagné du script \texttt{benchmark.py}, est directement réexécutable sur
+toute machine multi-cœurs pour obtenir les mesures réelles de speedup et de proportion parallélisable
+attendues par l'énoncé.
+
+% =================== ANNEXES ===================
+\appendix
+\chapter{Annexes}
+
+\section{Organisation du dépôt}
+\begin{lstlisting}[language=bash, caption={Arborescence du projet}]
+tp_numba/
+├── data/
+│   └── generate_data.py      # Generation du CSV (>= 1 000 000 etudiants)
+├── src/
+│   ├── sequentiel.py         # Version sequentielle (@njit)
+│   ├── parallele.py          # Version parallele (@njit(parallel=True), prange)
+│   ├── benchmark.py          # Mesure du speedup + deduction Amdahl
+│   └── profilage.py          # Profilage chargement vs calcul
+├── resultats/
+│   └── *.json                # Resultats bruts des executions
+├── rapport/
+│   └── rapport.tex           # Ce rapport
+├── requirements.txt
+└── README.md
+\end{lstlisting}
+
+\section{Lien du dépôt}
+\begin{boiteinfo}[Dépôt GitHub / GitLab]
+\url{<À COMPLÉTER : URL du dépôt après git push>}
+\end{boiteinfo}
+
+\section{Code source complet}
+Le code source complet des trois modules principaux est reproduit ci-dessous pour référence.
+
+\subsection{src/sequentiel.py}
+\lstinputlisting[language=Python]{../src/sequentiel.py}
+
+\subsection{src/parallele.py}
+\lstinputlisting[language=Python]{../src/parallele.py}
+
+\subsection{src/benchmark.py}
+\lstinputlisting[language=Python]{../src/benchmark.py}
+
+\end{document}

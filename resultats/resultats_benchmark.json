@@ -1,0 +1,11 @@
+{
+  "n_etudiants": 20000000,
+  "n_threads_numba": 4,
+  "n_cpu_systeme": 1,
+  "t_sequentiel_s": 0.07177850099998295,
+  "t_parallele_s": 0.07116331200001014,
+  "speedup": 1.0086447494176878,
+  "p_amdahl": 0.011427544299984152,
+  "resultats_identiques": true,
+  "n_repetitions": 11
+}

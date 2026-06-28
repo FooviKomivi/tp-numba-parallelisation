@@ -1,0 +1,20 @@
+# Données générées (trop volumineuses pour git, régénérables via generate_data.py)
+data/*.csv
+
+# Cache Numba
+__pycache__/
+*.pyc
+.numba_cache/
+
+# Artefacts de compilation LaTeX
+rapport/*.aux
+rapport/*.log
+rapport/*.out
+rapport/*.toc
+rapport/*.fls
+rapport/*.fdb_latexmk
+rapport/*.synctex.gz
+
+# Environnements virtuels
+venv/
+.venv/
